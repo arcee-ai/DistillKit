@@ -137,6 +137,15 @@ def get_logprobs(
     return sparse_student_logprobs, sparse_target_logprobs
 
 
+def get_missing_prob_and_log(
+    sparse_prob_sum: torch.Tensor, eps: float
+) -> tuple[torch.Tensor, torch.Tensor]:
+    # In float32, 1 - 1e-8 rounds to 1. Clamp the log argument after
+    # subtraction so a zero-mass tail keeps its zero weight without log(0).
+    missing_prob = (1.0 - sparse_prob_sum).clamp_min(0.0)
+    return missing_prob, missing_prob.clamp_min(eps).log()
+
+
 def accumulate_over_chunks(
     logits: torch.Tensor,
     target_ids: torch.LongTensor,

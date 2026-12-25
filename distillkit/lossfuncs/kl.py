@@ -10,6 +10,7 @@ from distillkit.lossfuncs.common import (
     MissingProbabilityHandling,
     accumulate_over_chunks,
     get_logprobs,
+    get_missing_prob_and_log,
 )
 from distillkit.signals import DenseSignal, TeacherSignal
 
@@ -58,15 +59,15 @@ def sparse_kl_div_inner(
         # if the teacher's logprobs don't sum to 1, we assume the remaining
         # probability mass in *both* the teacher and student is distributed
         # uniformly over the token indices missing from the teacher's distribution
-        log_teacher_missing = torch.log1p(-teacher_prob_sum.clamp(min=eps, max=1 - eps))
+        teacher_missing, log_teacher_missing = get_missing_prob_and_log(
+            teacher_prob_sum, eps
+        )
         student_probs = sparse_student_logprobs.to(torch.float32).exp_()
         student_prob_sum = student_probs.sum(dim=-1)
         del student_probs
-        log_student_missing = torch.log1p(-student_prob_sum.clamp(min=eps, max=1 - eps))
+        _, log_student_missing = get_missing_prob_and_log(student_prob_sum, eps)
         del student_prob_sum
-        missing_kl = torch.exp(log_teacher_missing) * (
-            log_teacher_missing - log_student_missing
-        )
+        missing_kl = teacher_missing * (log_teacher_missing - log_student_missing)
     else:
         # in this case we assume zero probability mass for missing tokens
         # in the teacher distribution, and thus zero contribution to KL divergence
