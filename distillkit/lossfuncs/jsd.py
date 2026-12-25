@@ -10,6 +10,7 @@ from distillkit.lossfuncs.common import (
     MissingProbabilityHandling,
     accumulate_over_chunks,
     get_logprobs,
+    get_missing_prob_and_log,
 )
 from distillkit.signals import DenseSignal, TeacherSignal
 
@@ -54,19 +55,16 @@ def sparse_jsd_inner(
         teacher_prob_sum_sparse = sparse_teacher_probs.to(torch.float32).sum(
             dim=-1, keepdim=True
         )
-        # log1p for log(1-x) is good
-        log_teacher_missing_prob = torch.log1p(
-            -teacher_prob_sum_sparse.clamp(min=eps, max=1.0 - eps)
+        teacher_missing_prob, log_teacher_missing_prob = get_missing_prob_and_log(
+            teacher_prob_sum_sparse, eps
         )
-        teacher_missing_prob = torch.exp(log_teacher_missing_prob)
 
         student_prob_sum_sparse = sparse_student_probs.to(torch.float32).sum(
             dim=-1, keepdim=True
         )
-        log_student_missing_prob = torch.log1p(
-            -student_prob_sum_sparse.clamp(min=eps, max=1.0 - eps)
+        student_missing_prob, log_student_missing_prob = get_missing_prob_and_log(
+            student_prob_sum_sparse, eps
         )
-        student_missing_prob = torch.exp(log_student_missing_prob)
 
         M_missing_prob = 0.5 * (teacher_missing_prob + student_missing_prob)
         log_M_missing = torch.log(M_missing_prob.clamp(min=eps))
